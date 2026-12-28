@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Casa en Guerra AR</title>
+<title>Casa en Guerra AR</title><link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🛸</text></svg>">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:#0b0f1a;font-family:system-ui,Arial,sans-serif;color:#fff;touch-action:none;user-select:none}
@@ -50,6 +50,7 @@ h1{margin:.1em 0;font-size:clamp(34px,8vw,58px)}h1 span{color:#ffd60a}
 #chapter .card{border-color:#7CFC00}
 #msg{position:absolute;top:18%;left:0;right:0;text-align:center;font-size:clamp(28px,7vw,52px);font-weight:1000;text-shadow:0 4px 14px #000;pointer-events:none}
 @media(max-height:500px){#weapon{width:34vw;bottom:8%}#shoot{width:84px;height:84px}}
+@media(max-height:900px){#overlay{padding:8px}.card{padding:10px 14px;border-radius:18px;max-height:calc(100dvh - 16px)}h1{font-size:clamp(26px,8vw,38px)}.card p{font-size:13.5px;line-height:1.32;margin:.4em 0}.big{font-size:17px;padding:11px 16px;margin:3px}}
 </style></head><body>
 <div id="wrap">
 <div id="room"></div><video id="cam" autoplay playsinline muted></video><div id="shade"></div>
@@ -71,7 +72,7 @@ h1{margin:.1em 0;font-size:clamp(34px,8vw,58px)}h1 span{color:#ffd60a}
 <button class="btn big" id="startCam">📷 Jugar con mi casa</button>
 <button class="btn big alt" id="startNo">▶ Jugar sin cámara</button>
 <p id="bestLine" style="font-size:15px;font-weight:800;color:#ffd60a"></p><p id="medalLine" style="font-size:14px;font-weight:800;color:#9fd8ff"></p>
-<p style="font-size:13px">Botones de la izquierda: recargar y cambiar de arma. La cámara solo se usa en tu pantalla. No se graba ni se envía nada.</p>
+<p style="font-size:13px">Botones de la izquierda: recargar y cambiar de arma. La cámara solo se usa en tu pantalla: no se graba ni se envía nada, y se apaga al terminar la partida, en una pausa larga o si sales de la pestaña.</p>
 </div></div>
 </div>
 <script>
@@ -184,21 +185,23 @@ const bonus=best.surpriseUntil&&performance.now()<best.surpriseUntil;if(bonus)sc
 hud()}
 function reload(){if(!playing||paused||reloading||ammo===WEAPONS[wi].mag)return;reloading=true;msg("Recargando…",650);beep(300,.1);const w0=wi;const fin=()=>{if(paused){setTimeout(fin,300);return}reloading=false;if(wi===w0&&playing){ammo=WEAPONS[wi].mag;ammoBy[wi]=ammo;beep(700,.1);hud()}};setTimeout(fin,650)}
 function switchWeapon(){if(!playing)return;stopAuto();reloading=false;ammoBy[wi]=ammo;wi=1-wi;ammo=ammoBy[wi];$("weapon").src=SPRITES[wi?"rifle":"pistol"];$("weapon").style.width=wi?"min(58vw,410px)":"";$("weapon").style.filter=wi?"hue-rotate(70deg) saturate(1.5) drop-shadow(0 14px 12px #000a)":"drop-shadow(0 14px 12px #000a)";beep(520,.1,"triangle");msg((wi?"🔫 ":"🔫 ")+WEAPONS[wi].name+" · "+ammo+"/"+WEAPONS[wi].mag,900);hud()}
-function gameOver(){const prevBest=best;saveBest();playing=false;stopAuto();beep(160,.5,"sawtooth",.15);const falta=prevBest-score;
+function gameOver(){const prevBest=best;saveBest();playing=false;paused=false;stopAuto();stopCamera();gyroEnabled=false;gyroUI();beep(160,.5,"sawtooth",.15);const falta=prevBest-score;
 $("overlay").style.display="flex";$("overlay").querySelector(".card").innerHTML="<h1>🛸 LOS ALIENS GANARON</h1><p>Capítulo <b>"+chapterOf(wave)+"</b> · Oleada <b>"+wave+"</b> con <b>"+score+"</b> puntos.</p><p>🎯 Headshots: <b>"+stats.head+"</b> · 🔥 Combo máximo: <b>x"+maxCombo+"</b> · 💥 Aliens: <b>"+stats.kills+"</b></p><p>🏆 Récord: <b>"+best+"</b>"+(score>prevBest&&score>0?" · ¡Nuevo récord! 🎉":falta>0&&falta<prevBest*.15?"<br>🔥 ¡Te faltaron solo <b>"+falta+"</b> puntos para el récord!":"")+"</p><p>"+missions.map(m=>(m.done?"✅ ":"⬜ ")+m.n).join("<br>")+"</p><button class='btn big' id='againBtn'>↻ Jugar otra vez</button>";
-$("againBtn").onclick=()=>begin(camMode)}
-let camMode=false,gyroEvents=0,gyroWarnT=null;
+$("againBtn").onclick=()=>{if(wantCam)startCam();else begin(false)}}
+let camMode=false,wantCam=false,camWasOn=false,pauseCamTimer=null,PAUSE_CAM_MS=30000,gyroEvents=0,gyroWarnT=null;
+function camLive(){const v=$("cam");return !!(v.srcObject&&v.srcObject.getVideoTracks().some(t=>t.readyState==="live"))}
+function stopCamera(){clearTimeout(pauseCamTimer);pauseCamTimer=null;const v=$("cam");try{if(v.srcObject)v.srcObject.getTracks().forEach(t=>{try{t.stop()}catch(_){}})}catch(_){}v.srcObject=null;v.style.display="none";$("room").style.display=""}
 function gyroUI(){$("gyroBtn").textContent=gyroEnabled?"🧭 Giroscopio: ON":"🧭 Giroscopio: OFF";$("aim").textContent=gyroEnabled?"🧭 Gira tu cuerpo · arrastra para corregir":"👆 Arrastra para apuntar · toca para disparar"}
 async function enableGyro(){gyroEnabled=true;alpha0=null;beta0=null;gyroYaw=0;gyroPitch=0;tGyroYaw=0;tGyroPitch=0;gyroEvents=0;updateView();gyroUI();
  if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==="function"){try{const r=await DeviceOrientationEvent.requestPermission();if(r!=="granted"){gyroEnabled=false;gyroUI();msg("Sensor denegado: arrastra con el dedo",2200);return}}catch(_){}}
  msg("🧭 AR activado: gira tu cuerpo para buscar aliens",1800);
  clearTimeout(gyroWarnT);gyroWarnT=setTimeout(()=>{if(playing&&gyroEnabled&&gyroEvents===0)msg("⚠️ El sensor no responde aquí: arrastra con el dedo o abre en pantalla completa",3200)},2600)}
 function disableGyro(){gyroEnabled=false;alpha0=null;beta0=null;gyroYaw=0;gyroPitch=0;tGyroYaw=0;tGyroPitch=0;updateView();gyroUI();msg("Giroscopio OFF: arrastra con el dedo",1400)}
-function begin(cam){if(!cam){const v=$("cam");if(v.srcObject){v.srcObject.getTracks().forEach(t=>t.stop());v.srcObject=null;v.style.display="none";$("room").style.display=""}}camMode=!!cam;audio();$("overlay").style.display="none";playing=true;score=0;wave=1;hp=100;enemies=[];particles=[];dmgTexts=[];booms=[];combo=0;maxCombo=0;shield=0;wi=0;ammoBy=[12,30];stats={head:0,legs:0,kills:0};missions=MISSION_POOL.slice().sort(()=>Math.random()-.5).slice(0,3).map(m=>({...m,done:0}));spawned=0;waveSpawned=0;dragYaw=0;dragPitch=0;alpha0=null;beta0=null;gyroYaw=0;gyroPitch=0;tGyroYaw=0;tGyroPitch=0;gyroEnabled=false;gyroOn=false;gyroUI();paused=false;intermission=false;reloading=false;$('chapter').style.display='none';updateView();ammo=WEAPONS[wi].mag;hud();$("weapon").src=SPRITES.pistol;$("weapon").style.width="";$("weapon").style.filter="drop-shadow(0 14px 12px #000a)";$("pauseBtn").textContent="⏸ Pausa";$("hurt").style.opacity=0;startWave();if(camMode)enableGyro()}
-async function startCam(){try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});
+function begin(cam){clearTimeout(pauseCamTimer);if(!cam){stopCamera();camWasOn=false}else camWasOn=true;camMode=!!cam;audio();$("overlay").style.display="none";playing=true;score=0;wave=1;hp=100;enemies=[];particles=[];dmgTexts=[];booms=[];combo=0;maxCombo=0;shield=0;wi=0;ammoBy=[12,30];stats={head:0,legs:0,kills:0};missions=MISSION_POOL.slice().sort(()=>Math.random()-.5).slice(0,3).map(m=>({...m,done:0}));spawned=0;waveSpawned=0;dragYaw=0;dragPitch=0;alpha0=null;beta0=null;gyroYaw=0;gyroPitch=0;tGyroYaw=0;tGyroPitch=0;gyroEnabled=false;gyroOn=false;gyroUI();paused=false;intermission=false;reloading=false;$('chapter').style.display='none';updateView();ammo=WEAPONS[wi].mag;hud();$("weapon").src=SPRITES.pistol;$("weapon").style.width="";$("weapon").style.filter="drop-shadow(0 14px 12px #000a)";$("pauseBtn").textContent="⏸ Pausa";$("hurt").style.opacity=0;startWave();if(camMode)enableGyro()}
+async function startCam(){wantCam=true;stopCamera();try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});
 $("cam").srcObject=s;$("cam").style.display="block";$("room").style.display="none";begin(true)}
-catch(e){begin(false);msg("Cámara no disponible: sala virtual",1800)}}
-$("startCam").onclick=startCam;$("startNo").onclick=()=>begin(false);
+catch(e){begin(false);wantCam=true;msg("Cámara no disponible: sala virtual",1800)}}
+$("startCam").onclick=startCam;$("startNo").onclick=()=>{wantCam=false;begin(false)};
 $("reload").addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation();reload()});
 $("switch").addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation();switchWeapon()});
 function stopAuto(){if(shotsTimer){clearInterval(shotsTimer);shotsTimer=null}}
@@ -227,7 +230,18 @@ tGyroYaw=wrapAngle(f.yaw-alpha0);
 tGyroPitch=Math.max(-.65,Math.min(.65,f.pitch-beta0))});
 $("gyroBtn").onclick=e=>{e.stopPropagation();if(gyroEnabled)disableGyro();else enableGyro()};
 $("centerBtn").onclick=e=>{e.stopPropagation();dragYaw=0;dragPitch=0;alpha0=null;beta0=null;updateView();msg(gyroEnabled?"🎯 Recentrado: apunta al frente":"🎯 Vista recentrada",1200)};
-$("pauseBtn").onclick=e=>{e.stopPropagation();if(!playing)return;paused=!paused;stopAuto();$("pauseBtn").textContent=paused?"▶ Seguir":"⏸ Pausa";msg(paused?"⏸ Pausa":"▶ ¡A defender la casa!",900)};
-document.addEventListener("visibilitychange",()=>{if(document.hidden){stopAuto();if(playing&&!paused)$("pauseBtn").click()}});
-hud();$("weapon").src=SPRITES.pistol;window.__casa={get state(){return{playing,score,wave,hp,combo,maxCombo,ammo,wi,enemies:enemies.length,spawnLeft,missions:missions.map(m=>m.id+":"+(m.done?1:0)),best}},begin,shoot,project:()=>enemies.filter(e=>!e.dead).map(e=>{const b=project(e);return{type:e.type,cx:b.cx/DPR,cy:b.cy/DPR,top:(b.y+b.h*.16)/DPR,dist:e.dist,visible:b.visible}}),setWave:w=>{wave=w;enemies=[];startWave()},hurt:d=>damagePlayer(d)};
+$("pauseBtn").onclick=async e=>{e.stopPropagation();if(!playing)return;
+if(!paused){paused=true;stopAuto();$("pauseBtn").textContent="▶ Seguir";msg("⏸ Pausa",900);clearTimeout(pauseCamTimer);
+ if(camMode)pauseCamTimer=setTimeout(()=>{if(paused&&playing){stopCamera();msg("📷 Cámara apagada por la pausa. Pulsa Seguir para reactivarla",2600)}},PAUSE_CAM_MS);return}
+clearTimeout(pauseCamTimer);
+if(camWasOn&&!camLive()){$("pauseBtn").textContent="📷 Activando…";
+ try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});
+  if(!playing){s.getTracks().forEach(t=>t.stop());return}
+  $("cam").srcObject=s;$("cam").style.display="block";$("room").style.display="none";camMode=true}
+ catch(_){camMode=false;camWasOn=false;stopCamera();msg("Cámara no disponible: sigues en la sala virtual",2200)}}
+paused=false;$("pauseBtn").textContent="⏸ Pausa";msg("▶ ¡A defender la casa!",900)};
+document.addEventListener("visibilitychange",()=>{if(document.hidden){stopAuto();stopCamera();if(playing&&!paused){paused=true;$("pauseBtn").textContent="▶ Seguir"}}
+else if(playing&&paused&&camWasOn&&!camLive())msg("📷 Cámara apagada por privacidad. Pulsa Seguir para reactivarla",2800)});
+addEventListener("pagehide",()=>{stopAuto();stopCamera()});
+hud();$("weapon").src=SPRITES.pistol;window.__casa={get state(){return{playing,score,wave,hp,combo,maxCombo,ammo,wi,enemies:enemies.length,spawnLeft,missions:missions.map(m=>m.id+":"+(m.done?1:0)),best,paused,camMode,wantCam,camLive:camLive()}},begin,shoot,project:()=>enemies.filter(e=>!e.dead).map(e=>{const b=project(e);return{type:e.type,cx:b.cx/DPR,cy:b.cy/DPR,top:(b.y+b.h*.16)/DPR,dist:e.dist,visible:b.visible}}),setWave:w=>{wave=w;enemies=[];startWave()},hurt:d=>damagePlayer(d),stopCamera,camLive,setPauseCamMs:ms=>{PAUSE_CAM_MS=ms}};
 </script></body></html>
