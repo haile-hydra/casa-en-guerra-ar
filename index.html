@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Casa en Guerra AR</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0f1a;font-family:system-ui,Arial,sans-serif;color:#fff;touch-action:none;user-select:none}
+#wrap{position:fixed;inset:0;touch-action:none;overscroll-behavior:none;-webkit-user-select:none}
+video#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;touch-action:none}
+#room{position:absolute;inset:-4%;background:linear-gradient(#2b3550 0 55%,#171d2e 55% 100%);transition:transform .15s}
+#room:before{content:"";position:absolute;left:8%;top:14%;width:26%;height:34%;background:linear-gradient(#9fd8ff,#dff4ff);border:8px solid #101827;border-radius:6px}
+#room:after{content:"🛋️        📺        🚪";position:absolute;left:6%;right:6%;bottom:18%;font-size:clamp(38px,10vw,84px);display:flex;justify-content:space-between;filter:drop-shadow(0 10px 8px #0008)}
+#shade{position:absolute;inset:0;background:radial-gradient(transparent 55%,#0007);pointer-events:none}
+#hurt{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(transparent 35%,#f00c 100%);transition:opacity .12s}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#cross{position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%);pointer-events:none;filter:drop-shadow(0 0 4px #000)}
+#cross:before,#cross:after{content:"";position:absolute;background:#7CFC00}
+#cross:before{left:50%;top:0;width:3px;height:100%;transform:translateX(-50%);clip-path:polygon(0 0,100% 0,100% 35%,0 35%,0 65%,100% 65%,100% 100%,0 100%)}
+#cross:after{top:50%;left:0;height:3px;width:100%;transform:translateY(-50%);clip-path:polygon(0 0,35% 0,35% 100%,0 100%,65% 0,100% 0,100% 100%,65% 100%)}
+#hud{position:absolute;top:0;left:0;right:150px;padding:10px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none;z-index:3}
+#comboPill{display:none;background:linear-gradient(90deg,#ff6b00,#ffd60a);color:#201200;border-color:#fff}
+#mission{position:absolute;left:10px;bottom:196px;max-width:62vw;background:#000a;border:1px solid #7CFC0066;border-radius:14px;padding:8px 11px;font-size:13px;font-weight:800;pointer-events:none;z-index:3}
+#wavebar{position:absolute;top:0;left:0;height:5px;background:linear-gradient(90deg,#7CFC00,#00e5ff);width:0;z-index:5;transition:width .3s}
+.pill{background:#000a;border:1px solid #fff4;border-radius:999px;padding:7px 12px;font-weight:800;font-size:15px}
+#hpbar{width:130px;height:12px;background:#400;border-radius:99px;overflow:hidden;display:inline-block;vertical-align:middle}
+#hpfill{height:100%;width:100%;background:linear-gradient(90deg,#ff4757,#ffa502)}
+#weapon{position:absolute;right:2%;bottom:12%;width:min(46vw,340px);pointer-events:none;filter:drop-shadow(0 14px 12px #000a);transition:transform .06s}
+#weapon.kick{transform:translate(8px,12px) rotate(2deg)}
+#flash{position:absolute;right:31%;bottom:31%;font-size:54px;opacity:0;pointer-events:none}
+.btn{touch-action:none;border:0;border-radius:999px;padding:16px 20px;font-weight:900;font-size:18px;cursor:pointer;box-shadow:0 6px 18px #0008}
+.btn:active{transform:scale(.96)}
+#shoot{position:absolute;right:14px;bottom:18px;width:104px;height:104px;font-size:17px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff8a8a,#d90429);color:#fff;font-size:16px;padding:0}
+#reload{position:absolute;left:18px;bottom:34px;background:#ffd60a;color:#111}
+#switch{position:absolute;left:18px;bottom:104px;background:#00c2ff;color:#fff}
+#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#05070fd9;padding:18px;text-align:center;z-index:5;overflow-y:auto;padding:14px 10px}
+.card{max-width:560px;background:#141b2e;border:2px solid #ffd60a;border-radius:24px;padding:24px;box-shadow:0 20px 60px #000;max-height:calc(100dvh - 28px);overflow-y:auto;margin:auto}
+h1{margin:.1em 0;font-size:clamp(34px,8vw,58px)}h1 span{color:#ffd60a}
+.card p{font-size:17px;line-height:1.45;color:#dbe7ff}
+.big{background:linear-gradient(180deg,#ffe45e,#ffb703);color:#111;font-size:22px;padding:16px 28px;margin:6px}
+.alt{background:#24314f;color:#fff}
+#bossbar{position:absolute;top:158px;left:6%;right:38%;font-size:14px;display:none;text-align:center;font-weight:1000;text-shadow:0 2px 8px #000;z-index:3}#bossfillwrap{height:18px;background:#300;border:2px solid #f0f;border-radius:99px;overflow:hidden}#bossfill{height:100%;background:linear-gradient(90deg,#f0f,#7CFC00);width:100%}
+#cross.lock:before,#cross.lock:after{background:#ffd60a}
+#cross.lock{transform:translate(-50%,-50%) scale(1.25)}
+#gyroBtn{position:absolute;right:18px;top:64px;background:#24314fe6;color:#fff;padding:10px 14px;font-size:14px;z-index:4;min-height:44px}
+#centerBtn{position:absolute;right:18px;top:168px;background:#7CFC00;color:#111;padding:10px 14px;font-size:14px;z-index:4;min-height:44px}
+#pauseBtn{position:absolute;right:18px;top:116px;background:#24314fe6;color:#fff;padding:10px 14px;font-size:14px;z-index:4;min-height:44px}
+.btn:focus-visible{outline:3px solid #7CFC00;outline-offset:2px}
+@media(max-width:560px){#aim{display:none}}
+#chapter{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#05070fb8;padding:20px;text-align:center;z-index:4}
+#chapter .card{border-color:#7CFC00}
+#msg{position:absolute;top:18%;left:0;right:0;text-align:center;font-size:clamp(28px,7vw,52px);font-weight:1000;text-shadow:0 4px 14px #000;pointer-events:none}
+@media(max-height:500px){#weapon{width:34vw;bottom:8%}#shoot{width:84px;height:84px}}
+</style></head><body>
+<div id="wrap">
+<div id="room"></div><video id="cam" autoplay playsinline muted></video><div id="shade"></div>
+<canvas id="cv" role="img" aria-label="Campo de batalla: aliens entrando en tu casa"></canvas><div id="hurt"></div><div id="cross"></div><div id="msg" aria-live="polite"></div>
+<div id="wavebar"></div><div id="mission"></div><div id="hud">
+<span class="pill">❤️ <span id="hpbar"><span id="hpfill" style="display:block"></span></span> <span id="hp">100</span></span>
+<span class="pill">⭐ <span id="score">0</span></span><span class="pill">🛸 Oleada <span id="wave">1</span></span>
+<span class="pill">🔫 <span id="ammo">12</span>/<span id="mag">12</span></span><span class="pill" id="wname">Pistola</span><span class="pill" id="comboPill">🔥 Combo x<span id="comboN">0</span></span><span class="pill" id="aim">👆 Arrastra para apuntar · toca para disparar</span>
+</div>
+<button class="btn" id="gyroBtn">🧭 Giroscopio: OFF</button><button class="btn" id="pauseBtn">⏸ Pausa</button><button class="btn" id="centerBtn">🎯 Recentrar</button><div id="chapter"><div class="card"><h1 id="chTitle"></h1><p id="chText"></p><p id="chNext"></p></div></div><div id="bossbar"><span id="bossName">👑 REY ALIENÍGENA</span><div id="bossfillwrap"><div id="bossfill"></div></div></div><div id="flash">💥</div>
+<img id="weapon" alt="">
+<button class="btn" id="switch">Cambiar: Rifle (30)</button>
+<button class="btn" id="reload">Recargar</button>
+<button class="btn" id="shoot">¡FUEGO!</button>
+<div id="overlay"><div class="card">
+<h1>CASA EN <span>GUERRA</span> AR</h1>
+<p>🛸 <b>Capítulo 1: La primera señal.</b> <b>Nuevo:</b> combo 🔥 que multiplica puntos, misiones con medallas 🏅, rifle disponible desde el principio (botón Cambiar arma) y escudo al vencer el primer jefe. Una nave se ha estrellado sobre tu barrio y los aliens entran por puertas y ventanas. Tu casa es el campo de batalla: <b>arrastra con el dedo para apuntar</b> (la mira se pone amarilla cuando hay objetivo), toca la pantalla o pulsa ¡FUEGO! Apunta a la cabeza: ¡HEADSHOT x2.8! El tronco hace daño alto y las piernas poco. Cada 5 oleadas llega un jefe distinto. Con cámara, gira tu cuerpo con el móvil como arma.</p>
+<p>📷 Con cámara: tu habitación real es el escenario.<br>🛋️ Sin cámara: juegas en la sala virtual.</p>
+<button class="btn big" id="startCam">📷 Jugar con mi casa</button>
+<button class="btn big alt" id="startNo">▶ Jugar sin cámara</button>
+<p id="bestLine" style="font-size:15px;font-weight:800;color:#ffd60a"></p><p id="medalLine" style="font-size:14px;font-weight:800;color:#9fd8ff"></p>
+<p style="font-size:13px">Botones de la izquierda: recargar y cambiar de arma. La cámara solo se usa en tu pantalla. No se graba ni se envía nada.</p>
+</div></div>
+</div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const cv=$("cv"),ctx=cv.getContext("2d");const DPR=Math.min(2,window.devicePixelRatio||1);
+let W=0,H=0;function resize(){W=cv.width=innerWidth*DPR;H=cv.height=innerHeight*DPR}addEventListener("resize",resize);resize();
+const WEAPONS=[{name:"Pistola de plasma",mag:12,dmg:34,rate:260,auto:false},{name:"Rifle de plasma",mag:30,dmg:22,rate:110,auto:true}];
+const SPRITES={invader:"assets/invader.webp",brute:"assets/brute.webp",scout:"assets/scout.webp",boss:"assets/boss.webp",pistol:"assets/weapon.webp",rifle:"assets/weapon.webp",boom:"assets/fx-explosion.webp",shield:"assets/fx-shield.webp"};
+const IMGS={};for(const k in SPRITES){IMGS[k]=new Image();IMGS[k].src=SPRITES[k]}
+const TYPES={invader:{hp:1,sp:1,sc:1,pts:90},scout:{hp:.7,sp:1.7,sc:.85,pts:130},brute:{hp:2.6,sp:.55,sc:1.35,pts:260},boss:{hp:5.5,sp:.32,sc:2.1,pts:2000}};
+let particles=[],dmgTexts=[],booms=[];
+let combo=0,comboT=0,maxCombo=0,ammoBy=[12,30],shield=0,stats={head:0,legs:0,kills:0},waveDamage=0,missions=[],medals=(()=>{try{return JSON.parse(localStorage.getItem('casaMedals')||'{}')}catch(e){return{}}})();
+const MISSION_POOL=[{id:'head',n:'🎯 5 headshots',goal:5,get:()=>stats.head},{id:'combo',n:'🔥 Combo x8',goal:8,get:()=>maxCombo},{id:'kills',n:'💥 15 aliens eliminados',goal:15,get:()=>stats.kills},{id:'legs',n:'🦵 4 tiros a las piernas',goal:4,get:()=>stats.legs},{id:'wave',n:'🛡️ Llega a la oleada 6',goal:6,get:()=>wave}];
+function saveBest(){best=Math.max(best,score);try{localStorage.setItem('casaBest',best)}catch(e){}}
+function award(id,label){if(medals[id])return;medals[id]=1;try{localStorage.setItem('casaMedals',JSON.stringify(medals))}catch(e){}msg('🏅 Medalla: '+label,1800);beep(1047,.25,'triangle',.15)}
+function checkMissions(){missions.forEach(m=>{if(!m.done&&m.get()>=m.goal){m.done=1;score+=300;msg('🏅 Misión cumplida: '+m.n+' +300',1700);beep(880,.2,'triangle',.15);hud()}})}
+let waveSpawned=0,playing=false,score=0,wave=1,hp=100,wi=0,ammo=12,lastShot=0,enemies=[],spawnLeft=0,spawnTimer=0,shotsTimer=null,spawned=0;waveSpawned=0;
+let viewYaw=0,viewPitch=0,dragYaw=0,dragPitch=0,gyroYaw=0,gyroPitch=0,gyroOn=false,gyroEnabled=false,tGyroYaw=0,tGyroPitch=0,alpha0=null,beta0=null,paused=false,intermission=false,surpriseTimer=16000,reloading=false,chapter=1,best=(()=>{try{const v=parseInt(localStorage.getItem('casaBest'),10);return Number.isFinite(v)&&v>0?v:0}catch(e){return 0}})();
+const CHAPTERS=[{n:'La primera señal',s:'Los exploradores prueban tus puertas. Aguanta y aprende su ritmo.',boss:'👑 REY EXPLORADOR'},{n:'La cocina en llamas',s:'Han cortado la luz y atacan más rápido. Defiende cada rincón.',boss:'🔥 REINA DE PLASMA'},{n:'El pasillo oscuro',s:'Los brutos blindados empujan la entrada. Cambia al rifle sin miedo.',boss:'🛡️ TITÁN BLINDADO'},{n:'La nave madre',s:'La nave madre baja sobre el tejado. Es tu casa: no la entregues.',boss:'🛸 MADRE SUPREMA'}];
+const chapterOf=w=>Math.min(CHAPTERS.length,Math.floor((w-1)/5)+1);
+const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
+function updateView(){viewYaw=wrapAngle(gyroYaw+dragYaw);viewPitch=Math.max(-.65,Math.min(.65,gyroPitch+dragPitch))}
+let AC=null;function audio(){try{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume()}catch(e){AC=null}return AC}
+function beep(f,d,type,g){try{const a=audio();if(!a)return;const o=a.createOscillator(),v=a.createGain();o.type=type||"square";o.frequency.value=f;v.gain.setValueAtTime(g||.12,a.currentTime);v.gain.exponentialRampToValueAtTime(.001,a.currentTime+d);o.connect(v);v.connect(a.destination);o.start();o.stop(a.currentTime+d)}catch(e){}}
+function noise(d,g){try{const a=audio();if(!a)return;const b=a.createBuffer(1,a.sampleRate*d,a.sampleRate),ch=b.getChannelData(0);for(let i=0;i<ch.length;i++)ch[i]=(Math.random()*2-1)*(1-i/ch.length);const s=a.createBufferSource(),v=a.createGain(),f=a.createBiquadFilter();f.type="lowpass";f.frequency.value=1800;s.buffer=b;v.gain.value=g;s.connect(f);f.connect(v);v.connect(a.destination);s.start()}catch(e){}}
+function hud(){const bl=$("bestLine");if(bl)bl.textContent=best?"🏆 Récord: "+best+" puntos":"";const ml=$("medalLine");if(ml){const n=Object.keys(medals).length;ml.textContent=n?"🏅 Medallas: "+n+" · "+Object.keys(medals).join(" · "):"🏅 Sin medallas todavía: ¡a por la primera!"}const cp=$("comboPill");if(cp){cp.style.display=combo>=3?"":"none";$("comboN").textContent=combo}const ms=$("mission");if(ms)ms.innerHTML=missions.map(m=>(m.done?"✅ ":"⬜ ")+m.n+" ("+Math.min(m.get(),m.goal)+"/"+m.goal+")").join("<br>");const wb=$("wavebar");if(wb&&playing){const total=(wave%5===0?4+chapter*2:5+wave);wb.style.width=Math.min(100,Math.max(0,(total-spawnLeft-enemies.filter(e=>!e.dead).length)/total*100))+"%"}$("hp").textContent=Math.max(0,Math.ceil(hp));$("hpfill").style.width=Math.max(0,hp)+"%";$("score").textContent=score;$("wave").textContent=wave;$("ammo").textContent=ammo;$("mag").textContent=WEAPONS[wi].mag;$("wname").textContent=WEAPONS[wi].name;const sw=$("switch");if(sw)sw.textContent="Cambiar: "+(wi?"Pistola":"Rifle")+" ("+ammoBy[1-wi]+")"}
+function msg(t,ms){$("msg").textContent=t;setTimeout(()=>{if($("msg").textContent===t)$("msg").textContent=""},ms||1400)}
+function startWave(){chapter=chapterOf(wave);hud();const boss=wave%5===0;spawnLeft=boss?4+chapter*2:5+wave;waveSpawned=0;spawnTimer=boss?1000:(wave===1?250:600);waveDamage=0;surpriseTimer=wave===1?22000:15000+Math.random()*9000;$("bossName").textContent=CHAPTERS[chapter-1].boss;msg(boss?CHAPTERS[chapter-1].boss+" ¡JEFE!":"🛸 Oleada "+wave+" · Cap. "+chapter+" "+CHAPTERS[chapter-1].n,boss?2200:1600);beep(440,.15,"triangle",.15);setTimeout(()=>beep(660,.18,"triangle",.15),140)}
+function spawn(surprise){spawned++;if(!surprise)waveSpawned++;const bossWave=!surprise&&wave%5===0&&waveSpawned===1;
+const r=Math.random();const type=bossWave?"boss":(wave>=3&&r<.18?"brute":wave>=2&&r<.45?"scout":"invader");
+const t=TYPES[type],spread=surprise?.55:(spawned<=2?.35:.95),ehp=(46+Math.min(wave,26)*8)*t.hp*(type==='boss'?.72+(chapter-1)*.10:1);
+enemies.push({type:type,yaw:wrapAngle(viewYaw+(surprise?(Math.random()<.5?-1:1)*(.3+Math.random()*.35):(Math.random()*2-1)*spread)),pitch:(Math.random()*2-1)*.16,
+dist:surprise?5.2:(type==="boss"?13:9+Math.random()*5),speed:(.36+Math.min(wave,14)*.028+Math.random()*.16)*t.sp*(surprise?1.25:1),bob:Math.random()*6.28,
+hp:ehp,max:ehp,hit:0,attack:0,shootT:2500,dead:0,deadT:0,scale:t.sc,pts:t.pts,surpriseUntil:surprise?performance.now()+3500:0})}
+function project(e){const ry=wrapAngle(e.yaw-viewYaw),rp=e.pitch-viewPitch;
+const fovX=(W<H?1.25:1.45),focal=W/(2*Math.tan(fovX/2));
+const x=W/2+Math.tan(ry)*focal,y=H/2-Math.tan(rp)*focal;
+const size=Math.max(46*DPR,Math.min(Math.min(W,H)*.85,Math.min(W,H)*2.4/e.dist))* (e.scale||1);
+return{x:x-size/2,y:y-size/2,w:size,h:size,cx:x,cy:y,ry:ry,rp:rp,visible:Math.abs(ry)<fovX/2+.18&&y>-size&&y<H+size}}
+function enemyBox(e){return project(e)}
+function draw(){ctx.clearRect(0,0,W,H);
+enemies.slice().sort((a,b)=>b.dist-a.dist).forEach(e=>{const b=project(e);const img=IMGS[e.type];
+if(!b.visible&&!e.dead){const dir=b.ry>0?1:-1,pulse=1+Math.sin(performance.now()/140)*.15,ax=dir>0?W-52*DPR:52*DPR,ay=Math.max(120*DPR,Math.min(H-150*DPR,H/2-b.rp*H*.7));
+ ctx.save();ctx.textAlign="center";ctx.textBaseline="middle";ctx.shadowColor="#f00";ctx.shadowBlur=16*DPR;
+ ctx.fillStyle="#ff1744";ctx.beginPath();ctx.moveTo(ax+dir*30*DPR*pulse,ay);ctx.lineTo(ax-dir*18*DPR,ay-26*DPR*pulse);ctx.lineTo(ax-dir*18*DPR,ay+26*DPR*pulse);ctx.closePath();ctx.fill();
+ ctx.strokeStyle="#fff";ctx.lineWidth=3*DPR;ctx.stroke();
+ if(img.complete&&img.naturalWidth)ctx.drawImage(img,ax-24*DPR,ay+34*DPR,48*DPR,48*DPR);
+ ctx.font="900 "+(15*DPR)+"px system-ui";ctx.fillStyle="#fff";ctx.fillText("¡ALIEN!",ax,ay-42*DPR);
+ ctx.fillText(Math.max(1,Math.round(e.dist))+"m",ax,ay+94*DPR);ctx.restore();return}
+if(!b.visible)return;
+const now=performance.now(),bobY=Math.sin(now/200+e.bob)*b.h*.045,wob=Math.sin(now/160+e.bob)*.06;
+const shake=e.hit>0?(Math.random()-.5)*b.w*.08:0;
+ctx.save();ctx.translate(b.cx+shake,b.cy+bobY);
+if(e.dead){const p=1-e.deadT/750;ctx.globalAlpha=1-p;ctx.rotate(p*1.5);ctx.translate(0,p*b.h*.55);ctx.scale(1-p*.25,1-p*.25)}
+else ctx.rotate(wob);
+if(e.hit>0){ctx.shadowColor="#7CFC00";ctx.shadowBlur=18*DPR}
+const iw=b.w*(img.naturalWidth?img.naturalWidth/img.naturalHeight:1);
+if(img.complete&&img.naturalWidth)ctx.drawImage(img,-iw/2,-b.h/2,iw,b.h);
+else{ctx.font=b.h+"px serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("👽",0,0)}
+ctx.restore();
+if(!e.dead){ctx.fillStyle="#000a";ctx.fillRect(b.x,b.y-16*DPR,b.w,9*DPR);
+ctx.fillStyle=e.hp/e.max>.35?"#7CFC00":"#ff4757";ctx.fillRect(b.x,b.y-16*DPR,b.w*Math.max(0,e.hp/e.max),9*DPR);
+ctx.font="bold "+(14*DPR)+"px system-ui";ctx.fillStyle="#fff";ctx.textAlign="center";
+ctx.fillText((e.type==="boss"?"👑 ":"")+Math.max(1,Math.round(e.dist))+" m",b.cx,b.y-28*DPR)}});
+booms.forEach(b=>{const img=IMGS.boom;if(img.complete&&img.naturalWidth){ctx.save();ctx.globalAlpha=Math.max(0,b.life/420);const sc=1+(1-b.life/420)*.5;ctx.drawImage(img,b.x-b.size*sc/2,b.y-b.size*sc/2,b.size*sc,b.size*sc*.9);ctx.restore()}});
+if(shield>0){const img=IMGS.shield;if(img.complete&&img.naturalWidth){ctx.save();ctx.globalAlpha=.5+.2*Math.sin(performance.now()/300);ctx.drawImage(img,W/2-190*DPR,H-330*DPR,380*DPR,257*DPR);ctx.restore()}}
+dmgTexts.forEach(t=>{ctx.save();ctx.globalAlpha=Math.max(0,t.life/900);ctx.font="1000 "+(t.big?34:22)*DPR+"px system-ui";ctx.textAlign="center";ctx.lineWidth=4*DPR;ctx.strokeStyle="#000";ctx.strokeText(t.text,t.x,t.y);ctx.fillStyle=t.color;ctx.fillText(t.text,t.x,t.y);ctx.restore()});
+ particles.forEach(p=>{ctx.save();ctx.globalAlpha=Math.max(0,p.life/500);ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill();ctx.restore()});
+$("cross").classList.toggle("lock",enemies.some(e=>{if(e.dead)return false;const b=project(e);return b.visible&&Math.hypot(b.cx-W/2,b.cy-H/2)<=Math.max(b.w*.78,68*DPR)}));
+ const boss=enemies.find(e=>e.type==="boss"&&!e.dead);
+$("bossbar").style.display=boss?"block":"none";if(boss)$("bossfill").style.width=Math.max(0,boss.hp/boss.max*100)+"%";
+}
+function scheduleNext(ms){setTimeout(()=>{if(!playing)return;if(paused){scheduleNext(400);return}$("chapter").style.display="none";intermission=false;startWave()},ms)}
+let last=performance.now();
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(50,now-last);last=now;if(!playing||paused)return;
+ if(gyroEnabled){const k=Math.min(1,dt/70);gyroYaw=wrapAngle(gyroYaw+wrapAngle(tGyroYaw-gyroYaw)*k);gyroPitch+=(tGyroPitch-gyroPitch)*k;updateView()}
+ if(intermission){draw();return}
+ if(combo>0){comboT-=dt;if(comboT<=0){combo=0;hud()}}if(particles.length>220)particles.splice(0,particles.length-220);booms.forEach(b=>b.life-=dt);booms=booms.filter(b=>b.life>0);surpriseTimer-=dt;if(surpriseTimer<=0&&spawnLeft>0&&!enemies.some(e=>e.type==="boss"&&!e.dead)){surpriseTimer=17000+Math.random()*11000;spawn(true);msg('🚪 ¡Sale de una puerta! ¡Dispara ya! +bonus',1500);beep(980,.12,'square',.14);setTimeout(()=>beep(980,.12,'square',.14),160)}
+if(spawnLeft>0){spawnTimer-=dt;if(spawnTimer<=0){spawn();spawnLeft--;spawnTimer=Math.max(650,1250-wave*45)}}
+enemies.forEach(e=>{e.hit=Math.max(0,e.hit-dt);if(e.dead){e.deadT-=dt;return}
+if(e.type==="boss"){e.shootT-=dt;const vis=Math.abs(wrapAngle(e.yaw-viewYaw))<.9;if(e.shootT<450&&e.shootT+dt>=450&&vis)msg("⚠️ ¡El jefe carga plasma!",600);if(e.shootT<=0){e.shootT=e.hp<e.max*.5?1900:2600;if(e.dist<11&&vis){damagePlayer(6+wave*.5);msg("👑 ¡El jefe te dispara plasma!",800)}}}
+if(e.dist>1.7)e.dist=Math.max(1.7,e.dist-e.speed*dt/1000);
+else{e.attack-=dt;if(e.attack<=0){e.attack=950;damagePlayer((5+Math.min(wave,10)*1.2)*(e.type==="boss"?1.8:e.type==="brute"?1.6:1));msg("⚠️ ¡Te está atacando! ¡Gira y dispara!",800)}}});
+enemies=enemies.filter(e=>!e.dead||e.deadT>0);
+particles.forEach(p=>{p.x+=p.vx*dt/16;p.y+=p.vy*dt/16;p.vy+=.35*dt/16;p.life-=dt});particles=particles.filter(p=>p.life>0);dmgTexts.forEach(t=>{t.life-=dt;t.y-=dt*.07*DPR});dmgTexts=dmgTexts.filter(t=>t.life>0);
+$("room").style.transform="translate("+(-Math.sin(viewYaw)*36)+"px,"+(viewPitch*36)+"px) scale(1.06)";
+draw();
+if(spawnLeft===0&&enemies.length===0&&playing&&!intermission){const cleared=wave;wave++;score+=100;hp=Math.min(100,hp+22);if(waveDamage===0){score+=150;msg('🛡️ ¡Oleada sin daño! +150',1400);award('sin-dano','Oleada sin daño')}if(cleared%5===0){shield=1;award('jefe-'+cleared,'Jefe de la oleada '+cleared)}saveBest();checkMissions();hud();
+if(cleared===20){hp=100;hud();intermission=true;$("chTitle").textContent="🏆 ¡CASA SALVADA!";$("chText").textContent="La Madre Suprema ha caído y tu casa sigue en pie. Modo infinito: ¿cuánto aguantas?";$("chNext").textContent="❤️ Vida restaurada · Oleada "+wave+" en camino…";$("chapter").style.display="flex";beep(784,.25,"triangle",.15);setTimeout(()=>beep(1047,.35,"triangle",.15),180);scheduleNext(4400)}
+else if(cleared%5===0&&chapterOf(wave)>chapterOf(cleared)){intermission=true;const c=CHAPTERS[chapterOf(wave)-1];$("chTitle").textContent="Capítulo "+chapterOf(wave)+": "+c.n;$("chText").textContent=c.s;$("chNext").textContent="❤️ +22 · Recarga y respira…";$("chapter").style.display="flex";beep(660,.2,"triangle",.15);scheduleNext(3400)}
+else if(wave%5===0){intermission=true;const c=CHAPTERS[chapterOf(wave)-1];$("chTitle").textContent="⚠️ "+c.boss;$("chText").textContent="Se acerca el jefe del capítulo "+chapterOf(wave)+". Recarga, cambia al rifle si quieres y respira: tienes unos segundos.";$("chNext").textContent="❤️ +22 · Oleada "+wave+" · ¡Prepárate!";$("chapter").style.display="flex";beep(220,.3,"sawtooth",.12);scheduleNext(3600)}
+else{intermission=true;msg("✅ Oleada "+cleared+" superada · ❤️ +22 · Prepárate…",1300);beep(660,.15,"triangle",.12);scheduleNext(1500)}}}
+requestAnimationFrame(loop);
+function damagePlayer(d){if(!playing)return;waveDamage+=d;combo=0;if(shield>0){shield--;msg('🛡️ ¡El escudo te salvó!',1100);beep(1200,.2,'triangle',.14);hud();return}hp-=d;$("hurt").style.opacity=1;setTimeout(()=>{$("hurt").style.opacity=hp<30?.55:0},160);noise(.08,.12);beep(120,.18,"sawtooth",.12);hud();if(hp<=0)gameOver()}
+function hitZone(relY){if(relY<.32)return{name:"head",mult:2.8,label:"🎯 ¡HEADSHOT!",color:"#ffd60a"};if(relY<.72)return{name:"torso",mult:1.15,label:"",color:"#7CFC00"};return{name:"legs",mult:.5,label:"",color:"#8ecae6"}}
+function shoot(tx,ty){if(!playing||paused||intermission)return;const now=performance.now(),w=WEAPONS[wi];if(now-lastShot<w.rate)return;lastShot=now;
+if(ammo<=0){beep(220,.08);msg("¡Sin balas! Recarga",700);return}
+ammo--;noise(wi?.08:.14,wi?.18:.3);beep(wi?180:90,.07,"square",.08);
+$("weapon").classList.add("kick");$("flash").style.opacity=1;setTimeout(()=>{$("weapon").classList.remove("kick");$("flash").style.opacity=0},70);
+const cx=tx==null?W/2:tx*DPR,cy=ty==null?H/2:ty*DPR;let best=null,bestD=1e18;
+enemies.forEach(e=>{if(e.dead)return;const b=project(e);if(!b.visible)return;const d=Math.hypot(b.cx-cx,b.cy-cy),r=Math.max(b.w*.78,68*DPR);
+if(d<=r&&d/r<bestD){best=e;bestD=d/r}});
+if(best){const bb=project(best);const relY=Math.max(0,Math.min(1,(cy-bb.y)/bb.h));const zone=hitZone(relY);const dmg=Math.round(w.dmg*zone.mult);
+best.hp-=dmg;best.hit=260;combo++;comboT=2600;maxCombo=Math.max(maxCombo,combo);if(zone.name==='head')stats.head++;if(zone.name==='legs')stats.legs++;const mult=1+Math.min(combo,20)*.05;score+=Math.round((zone.name==="head"?25:10)*mult);checkMissions();beep(zone.name==="head"?1400:900,.08,"triangle",.12);
+dmgTexts.push({x:cx,y:cy-18*DPR,text:(zone.name==="head"?"🎯 ":"")+"-"+dmg,color:zone.color,big:zone.name==="head",life:900});
+if(zone.name==="head")msg("🎯 ¡HEADSHOT! x2.8",750);for(let i=0;i<14;i++)particles.push({x:cx,y:cy,vx:(Math.random()-.5)*9*DPR,vy:(Math.random()-.7)*9*DPR,r:(2+Math.random()*4)*DPR,life:450+Math.random()*250,c:Math.random()<.7?"#7CFC00":"#c0f"});
+if(best.hp<=0&&!best.dead){best.dead=1;best.deadT=750;stats.kills++;booms.push({x:bb.cx,y:bb.cy,size:bb.w*1.15,life:420});score+=Math.round((best.pts+wave*10)*(1+Math.min(combo,20)*.05));checkMissions();
+const bonus=best.surpriseUntil&&performance.now()<best.surpriseUntil;if(bonus)score+=150;msg(best.type==="boss"?"👑💥 ¡JEFE ELIMINADO!":bonus?"⚡ ¡Reacción perfecta! +150":"💥 ¡Alien eliminado!",best.type==="boss"?2000:650);noise(.25,.25);beep(best.type==="boss"?180:520,.3,"sawtooth",.14)}}else{if(combo>=5)msg("💔 Combo x"+combo+" perdido",750);combo=0}
+hud()}
+function reload(){if(!playing||paused||reloading||ammo===WEAPONS[wi].mag)return;reloading=true;msg("Recargando…",650);beep(300,.1);const w0=wi;const fin=()=>{if(paused){setTimeout(fin,300);return}reloading=false;if(wi===w0&&playing){ammo=WEAPONS[wi].mag;ammoBy[wi]=ammo;beep(700,.1);hud()}};setTimeout(fin,650)}
+function switchWeapon(){if(!playing)return;stopAuto();reloading=false;ammoBy[wi]=ammo;wi=1-wi;ammo=ammoBy[wi];$("weapon").src=SPRITES[wi?"rifle":"pistol"];$("weapon").style.width=wi?"min(58vw,410px)":"";$("weapon").style.filter=wi?"hue-rotate(70deg) saturate(1.5) drop-shadow(0 14px 12px #000a)":"drop-shadow(0 14px 12px #000a)";beep(520,.1,"triangle");msg((wi?"🔫 ":"🔫 ")+WEAPONS[wi].name+" · "+ammo+"/"+WEAPONS[wi].mag,900);hud()}
+function gameOver(){const prevBest=best;saveBest();playing=false;stopAuto();beep(160,.5,"sawtooth",.15);const falta=prevBest-score;
+$("overlay").style.display="flex";$("overlay").querySelector(".card").innerHTML="<h1>🛸 LOS ALIENS GANARON</h1><p>Capítulo <b>"+chapterOf(wave)+"</b> · Oleada <b>"+wave+"</b> con <b>"+score+"</b> puntos.</p><p>🎯 Headshots: <b>"+stats.head+"</b> · 🔥 Combo máximo: <b>x"+maxCombo+"</b> · 💥 Aliens: <b>"+stats.kills+"</b></p><p>🏆 Récord: <b>"+best+"</b>"+(score>prevBest&&score>0?" · ¡Nuevo récord! 🎉":falta>0&&falta<prevBest*.15?"<br>🔥 ¡Te faltaron solo <b>"+falta+"</b> puntos para el récord!":"")+"</p><p>"+missions.map(m=>(m.done?"✅ ":"⬜ ")+m.n).join("<br>")+"</p><button class='btn big' id='againBtn'>↻ Jugar otra vez</button>";
+$("againBtn").onclick=()=>begin(camMode)}
+let camMode=false,gyroEvents=0,gyroWarnT=null;
+function gyroUI(){$("gyroBtn").textContent=gyroEnabled?"🧭 Giroscopio: ON":"🧭 Giroscopio: OFF";$("aim").textContent=gyroEnabled?"🧭 Gira tu cuerpo · arrastra para corregir":"👆 Arrastra para apuntar · toca para disparar"}
+async function enableGyro(){gyroEnabled=true;alpha0=null;beta0=null;gyroYaw=0;gyroPitch=0;tGyroYaw=0;tGyroPitch=0;gyroEvents=0;updateView();gyroUI();
+ if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==="function"){try{const r=await DeviceOrientationEvent.requestPermission();if(r!=="granted"){gyroEnabled=false;gyroUI();msg("Sensor denegado: arrastra con el dedo",2200);return}}catch(_){}}
+ msg("🧭 AR activado: gira tu cuerpo para buscar aliens",1800);
+ clearTimeout(gyroWarnT);gyroWarnT=setTimeout(()=>{if(playing&&gyroEnabled&&gyroEvents===0)msg("⚠️ El sensor no responde aquí: arrastra con el dedo o abre en pantalla completa",3200)},2600)}
+function disableGyro(){gyroEnabled=false;alpha0=null;beta0=null;gyroYaw=0;gyroPitch=0;tGyroYaw=0;tGyroPitch=0;updateView();gyroUI();msg("Giroscopio OFF: arrastra con el dedo",1400)}
+function begin(cam){if(!cam){const v=$("cam");if(v.srcObject){v.srcObject.getTracks().forEach(t=>t.stop());v.srcObject=null;v.style.display="none";$("room").style.display=""}}camMode=!!cam;audio();$("overlay").style.display="none";playing=true;score=0;wave=1;hp=100;enemies=[];particles=[];dmgTexts=[];booms=[];combo=0;maxCombo=0;shield=0;wi=0;ammoBy=[12,30];stats={head:0,legs:0,kills:0};missions=MISSION_POOL.slice().sort(()=>Math.random()-.5).slice(0,3).map(m=>({...m,done:0}));spawned=0;waveSpawned=0;dragYaw=0;dragPitch=0;alpha0=null;beta0=null;gyroYaw=0;gyroPitch=0;tGyroYaw=0;tGyroPitch=0;gyroEnabled=false;gyroOn=false;gyroUI();paused=false;intermission=false;reloading=false;$('chapter').style.display='none';updateView();ammo=WEAPONS[wi].mag;hud();$("weapon").src=SPRITES.pistol;$("weapon").style.width="";$("weapon").style.filter="drop-shadow(0 14px 12px #000a)";$("pauseBtn").textContent="⏸ Pausa";$("hurt").style.opacity=0;startWave();if(camMode)enableGyro()}
+async function startCam(){try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});
+$("cam").srcObject=s;$("cam").style.display="block";$("room").style.display="none";begin(true)}
+catch(e){begin(false);msg("Cámara no disponible: sala virtual",1800)}}
+$("startCam").onclick=startCam;$("startNo").onclick=()=>begin(false);
+$("reload").addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation();reload()});
+$("switch").addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation();switchWeapon()});
+function stopAuto(){if(shotsTimer){clearInterval(shotsTimer);shotsTimer=null}}
+$("shoot").addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation();shoot();stopAuto();if(WEAPONS[wi].auto)shotsTimer=setInterval(shoot,WEAPONS[wi].rate)});
+["pointerup","pointerleave","pointercancel"].forEach(ev=>$("shoot").addEventListener(ev,stopAuto));
+let drag=null;
+$("wrap").addEventListener("pointerdown",e=>{if(!playing||paused||e.target.tagName==="BUTTON")return;e.preventDefault();drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:0};try{$("wrap").setPointerCapture(e.pointerId)}catch(_){}},{passive:false});
+$("wrap").addEventListener("pointermove",e=>{
+ if(drag&&e.pointerId===drag.id){e.preventDefault();const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.moved+=Math.abs(dx)+Math.abs(dy);
+  dragYaw=wrapAngle(dragYaw+dx*.0075);const lim=gyroEnabled?.35:.65;dragPitch=Math.max(-lim,Math.min(lim,dragPitch-dy*.0055));drag.x=e.clientX;drag.y=e.clientY;updateView()}},{passive:false});
+["pointerup","pointercancel"].forEach(ev=>$("wrap").addEventListener(ev,e=>{if(drag&&e.pointerId===drag.id){if(ev==="pointerup"&&drag.moved<18)shoot(e.clientX,e.clientY);drag=null}}));
+$("wrap").addEventListener("touchmove",e=>{if(playing&&drag)e.preventDefault()},{passive:false});
+addEventListener("keydown",e=>{if(e.code==="Space"){e.preventDefault();shoot()}if(e.key==="r"||e.key==="R")reload();if(e.key==="q"||e.key==="Q")switchWeapon();
+if(e.key==="ArrowLeft")dragYaw=wrapAngle(dragYaw-.12);if(e.key==="ArrowRight")dragYaw=wrapAngle(dragYaw+.12);
+if(e.key==="ArrowUp")dragPitch=Math.min(.65,dragPitch+.07);if(e.key==="ArrowDown")dragPitch=Math.max(-.65,dragPitch-.07);updateView()});
+function quatForward(a,b,g){const d=Math.PI/180,A=a*d,B=b*d,G=g*d;
+// v = Rz(alpha)*Rx(beta)*Ry(gamma) * (0,0,-1), camera forward in world frame
+const vx=-Math.sin(G)*Math.cos(A)-Math.cos(G)*Math.sin(B)*Math.sin(A);
+const vy=-Math.sin(G)*Math.sin(A)+Math.cos(G)*Math.sin(B)*Math.cos(A);
+const vz=-Math.cos(G)*Math.cos(B);
+return{yaw:Math.atan2(vx,vy),pitch:Math.asin(Math.max(-1,Math.min(1,vz)))}}
+addEventListener("deviceorientation",e=>{if(e.alpha==null||!playing||!gyroEnabled||paused)return;gyroEvents++;
+const f=quatForward(e.alpha,e.beta==null?90:e.beta,e.gamma||0);
+if(alpha0===null){alpha0=f.yaw;beta0=f.pitch;gyroOn=true;msg("🎯 AR calibrado: ¡gira y busca!",1200);return}
+tGyroYaw=wrapAngle(f.yaw-alpha0);
+tGyroPitch=Math.max(-.65,Math.min(.65,f.pitch-beta0))});
+$("gyroBtn").onclick=e=>{e.stopPropagation();if(gyroEnabled)disableGyro();else enableGyro()};
+$("centerBtn").onclick=e=>{e.stopPropagation();dragYaw=0;dragPitch=0;alpha0=null;beta0=null;updateView();msg(gyroEnabled?"🎯 Recentrado: apunta al frente":"🎯 Vista recentrada",1200)};
+$("pauseBtn").onclick=e=>{e.stopPropagation();if(!playing)return;paused=!paused;stopAuto();$("pauseBtn").textContent=paused?"▶ Seguir":"⏸ Pausa";msg(paused?"⏸ Pausa":"▶ ¡A defender la casa!",900)};
+document.addEventListener("visibilitychange",()=>{if(document.hidden){stopAuto();if(playing&&!paused)$("pauseBtn").click()}});
+hud();$("weapon").src=SPRITES.pistol;window.__casa={get state(){return{playing,score,wave,hp,combo,maxCombo,ammo,wi,enemies:enemies.length,spawnLeft,missions:missions.map(m=>m.id+":"+(m.done?1:0)),best}},begin,shoot,project:()=>enemies.filter(e=>!e.dead).map(e=>{const b=project(e);return{type:e.type,cx:b.cx/DPR,cy:b.cy/DPR,top:(b.y+b.h*.16)/DPR,dist:e.dist,visible:b.visible}}),setWave:w=>{wave=w;enemies=[];startWave()},hurt:d=>damagePlayer(d)};
+</script></body></html>
